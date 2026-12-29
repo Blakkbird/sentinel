@@ -2,7 +2,7 @@
 # version. Each block below is one place it looks. Its pull requests go through CI like any
 # other; nothing here merges by itself.
 #
-# The same four settings repeat in every block (this file format has no way to share them):
+# The same few settings repeat in every block (this file format has no way to share them):
 #   - weekly: one batch of pull requests a week is plenty.
 #   - open-pull-requests-limit 3: at most three open at a time per block, so updates never
 #     bury real work. The bot opens the next one after one is merged or closed.
@@ -31,6 +31,8 @@ updates:
       # springdoc 3.x is built for Spring Boot 4, so it has to wait for that same move.
       - dependency-name: "org.springdoc:*"
         update-types: ["version-update:semver-major"]
+      # The Maven version the wrapper downloads. A newer one changes nothing for the app.
+      - dependency-name: "org.apache.maven:apache-maven"
 
   # Console libraries, read from console/package.json and package-lock.json.
   - package-ecosystem: npm
@@ -40,6 +42,17 @@ updates:
     open-pull-requests-limit: 3
     cooldown:
       default-days: 14
+    groups:
+      # Small updates arrive together in one pull request. That is not only tidier: react and
+      # react-dom must be the exact same version, and updating one without the other builds
+      # fine but shows a blank page.
+      console:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # Major versions (Vite 8, React Router 8, ...) are done by hand, when there is a reason.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   # The actions our workflows use (actions/checkout and friends). The directory is "/"
   # because for this ecosystem Dependabot looks in .github/workflows by itself.
