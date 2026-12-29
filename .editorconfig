@@ -1,4 +1,4 @@
-# Keeps formatting identical across three laptops and three editors.
+# Keeps formatting identical across machines and editors.
 # IntelliJ and VS Code both read this file automatically.
 root = true
 

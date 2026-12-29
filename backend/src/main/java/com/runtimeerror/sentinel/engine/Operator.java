@@ -58,14 +58,4 @@ public enum Operator {
     }
 
     public abstract boolean apply(double left, double right);
-
-    /** Used when rules are loaded from JSON in stage 3. */
-    public static Operator fromSymbol(String symbol) {
-        for (Operator op : values()) {
-            if (op.symbol.equals(symbol)) {
-                return op;
-            }
-        }
-        throw new IllegalArgumentException("unknown operator: " + symbol);
-    }
 }

@@ -24,8 +24,8 @@ import java.util.TreeMap;
  *  3. Sorted by name (TreeMap). Stored copies always come out in the same order, which
  *     makes two snapshots easy to compare.
  *
- * Values are plain doubles so that rules stored as data (JSON in the database, from
- * stage 3) can refer to features by name without any Java code changing. The price is
+ * Values are plain doubles so that rules stored as data (JSON in the database) can refer
+ * to features by name without any Java code changing. The price is
  * type safety, which the FeatureCatalogue buys back by checking every name a rule uses
  * at the moment the rule set is compiled.
  */

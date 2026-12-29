@@ -33,7 +33,7 @@ spring:
 
   threads:
     virtual:
-      enabled: false             # stage 6 experiment: set true, re-run the load test, compare
+      enabled: false             # worth trying, but only with a load test to compare before and after
 
 server:
   shutdown: graceful             # on stop, finish in-flight decisions before exiting

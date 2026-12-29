@@ -2,7 +2,7 @@
 #
 # Node is only needed to turn the TypeScript and React sources into plain files a browser
 # understands. It is left behind in stage 1; the final image is nginx plus those files,
-# around 60 MB instead of a Node image's several hundred.
+# a fraction of the size of a Node image.
 #
 # Build it on its own with:  docker build -t sentinel-console ./console
 

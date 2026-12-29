@@ -15,9 +15,9 @@ import java.util.TreeSet;
  *       txn.amountMinor > 1000000)
  *
  * Why a tree of objects instead of a string like "count > 5 && amount > 100"?
- * A string needs a parser, and writing a parser is a two week detour that adds nothing
- * to the product. A tree maps directly onto JSON for storage (stage 3) and onto a visual
- * rule builder in the console (stage 5), and evaluating it is just method calls.
+ * A string needs a parser, which is a lot of work that adds nothing to the product. A tree
+ * maps directly onto JSON for storage (RuleSetJson) and onto the console's rule builder,
+ * and evaluating it is just method calls.
  *
  * "sealed" means only the four record types declared inside this file may implement
  * Condition. The compiler then knows every possible shape a condition can take, which

@@ -9,10 +9,13 @@ import org.springframework.stereotype.Component;
 
 /**
  * Creates the demo accounts and the API key on first start, so a fresh database (a new
- * Neon branch, a teammate's laptop, the CI test database) is usable straight away.
+ * Neon branch, a new laptop, the CI test database) is usable straight away.
  *
  * It only ever adds what is missing. It never changes an existing user's password, so a
- * password changed later is not reset by the next restart.
+ * password changed later is not reset by the next restart. The other side of that: changing
+ * the settings after the first start does not change accounts that already exist, and an API
+ * key registered earlier keeps working until its row in api_client has a revoked_at date and
+ * the app restarts.
  */
 @Component
 public class BootstrapData implements ApplicationRunner {

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -29,7 +30,7 @@ import java.util.UUID;
  * the row exists, doubling the database work on every decision. With plain SQL, the
  * query you read is exactly the query that runs.
  *
- * JPA arrives in stage 5 for the console's cases and users, where it genuinely helps.
+ * JPA is used only for console users and API clients, two small tables where it genuinely helps.
  */
 @Repository
 public class DecisionLog {
@@ -103,7 +104,7 @@ public class DecisionLog {
                 rs.getInt("compute_micros"));
     }
 
-    private static OffsetDateTime utc(java.time.Instant instant) {
+    private static OffsetDateTime utc(Instant instant) {
         return instant.atOffset(ZoneOffset.UTC);
     }
 

@@ -2,8 +2,7 @@
 
 ## Why
 
-## How I tested it
-- [ ] `./mvnw verify` passes on my machine
-- [ ] New behaviour has a test (or I explained below why it cannot)
-
-## Anything the reviewer should look at closely
+## How it was tested
+- [ ] `./mvnw verify` passes in `backend/`
+- [ ] `npm run build` passes in `console/`
+- [ ] New behaviour has a test (or a note here on why it cannot)

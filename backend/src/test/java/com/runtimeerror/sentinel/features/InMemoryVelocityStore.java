@@ -10,9 +10,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * A stand-in for RedisVelocityStore, used in tests. Same one-minute buckets, same
  * windows, same behaviour when "down", but everything lives in a map in memory.
  *
- * Keep it honest. In stage 1 you will write one contract test that runs identical
- * checks against this and against real Redis, so the two can never drift apart.
- * A fake that behaves differently from the real thing is worse than no fake at all.
+ * Keep it honest: a fake that behaves differently from the real thing is worse than no fake
+ * at all. The integration tests run against a real Redis, so they are what catches drift.
  */
 public class InMemoryVelocityStore implements VelocityStore {
 

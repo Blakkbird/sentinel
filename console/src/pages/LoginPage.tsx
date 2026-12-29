@@ -79,7 +79,6 @@ export function LoginPage() {
             </p>
           )}
         </div>
-        <p className="text-[12.5px] text-muted-foreground">Team Runtime Error, UCS553 Enterprise Web Applications, TIET</p>
       </div>
 
       <aside className="hidden flex-col justify-end gap-8 bg-hero p-12 text-hero-foreground lg:flex">

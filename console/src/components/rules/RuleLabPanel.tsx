@@ -66,7 +66,7 @@ function ReplayResult({ r }: { r: ReplayReport }) {
   if (r.decisions === 0) {
     return (
       <EmptyState title="No decisions to replay yet">
-        Send some payments with the simulator (<span className="font-mono">py simulator\traffic.py normal</span>), then run
+        Send some payments with the simulator (<span className="font-mono">python simulator/traffic.py normal</span>), then run
         the lab again.
       </EmptyState>
     );

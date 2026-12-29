@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicReference;
  *  - nothing has to be locked, and no decision ever waits for a publish
  *  - decisions already in flight simply finish on the version they started with
  *
- * From Sprint 2 the rules come from the database. At startup this loads whichever version
+ * The rules come from the database. At startup this loads whichever version
  * rule_set_activation says is live and compiles it, so an invalid live rule set stops the
  * application from starting at all. Failing loudly at boot is much better than failing
  * quietly at 2am.
