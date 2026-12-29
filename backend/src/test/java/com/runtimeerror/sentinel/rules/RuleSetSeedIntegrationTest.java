@@ -77,9 +77,9 @@ class RuleSetSeedIntegrationTest {
         assertThat(active.find(99)).isEmpty();
     }
 
-    /** Only a hand edit of the table can cause this, so it is a server fault that names the version, not a 400. */
+    /** Only a hand edit of the table can cause this, so it is a server fault, not a 400, and it names the version. */
     @Test
-    void aRuleSetBrokenByAHandEditIsReportedByVersion() {
+    void aRuleSetBrokenByAHandEditIsAServerFaultThatNamesTheVersion() throws Exception {
         jdbc.update("""
                 insert into rule_set (version, status, title, definition, revision,
                                       created_by, created_by_name, created_at, updated_at)
@@ -87,9 +87,9 @@ class RuleSetSeedIntegrationTest {
                         'someone', 'Someone', now(), now())
                 """);
         try {
-            assertThatThrownBy(() -> store.find(900))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessageContaining("version 900");
+            assertThatThrownBy(() -> store.find(900)).hasMessageContaining("version 900 is unreadable");
+            mvc.perform(get("/api/rule-sets/900").with(user("analyst").roles("ANALYST")))
+                    .andExpect(status().isInternalServerError());
         } finally {
             jdbc.update("delete from rule_set where version = 900");   // the other tests list every version
         }

@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -137,6 +138,23 @@ public class ApiExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "The change conflicts with data that is already stored. Reload and try again.");
         problem.setTitle("Conflict");
+        return problem;
+    }
+
+    /**
+     * The database answered, but something stored in it could not be read, for example a rule
+     * set someone edited by hand: 500. Trying again will not help, so this must not be reported
+     * as an outage either. The log names what is broken.
+     *
+     * The stores throw IllegalStateException for this. Spring translates exceptions that leave
+     * a @Repository, and turns that one into InvalidDataAccessApiUsageException.
+     */
+    @ExceptionHandler(InvalidDataAccessApiUsageException.class)
+    public ProblemDetail storedDataUnreadable(InvalidDataAccessApiUsageException e) {
+        log.error("stored data could not be read: {}", e.getMessage(), e);
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
+                "Something stored in the database could not be read. The server's log says what.");
+        problem.setTitle("Stored data is unreadable");
         return problem;
     }
 
