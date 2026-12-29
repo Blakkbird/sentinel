@@ -25,9 +25,9 @@ import java.util.List;
  *  newest bucket is only partly filled. For the one-hour window that hardly matters.
  *  For the one-minute window it matters a lot: "the last minute" is really "this clock
  *  minute", so at 10:00:02 it covers two seconds, and a burst that straddles the
- *  boundary is split across two buckets and can slip under a threshold. That is a known
- *  weakness of fixed windows and a stage 2 task (smaller buckets, or weighting the
- *  previous bucket). An exact sliding window needs a Redis sorted set per entity, which
+ *  boundary is split across two buckets and can slip under a threshold. That is the known
+ *  weakness of fixed windows; smaller buckets, or weighting the previous bucket, would
+ *  narrow it. An exact sliding window needs a Redis sorted set per entity, which
  *  costs memory per event rather than per minute.
  */
 @Component
@@ -58,7 +58,8 @@ public class RedisVelocityStore implements VelocityStore {
         Long value = redis.opsForValue().increment(key, delta);
         // INCRBY returns the new total. If the total equals delta, this call created the
         // key, so this is the one moment to give it an expiry. Later increments skip the
-        // extra call. Stage 2 folds both into a single pipelined round trip.
+        // extra call. (If the process dies between the two calls the key never expires;
+        // sending both in one pipeline would close that gap and save a round trip.)
         if (value != null && value == delta) {
             redis.expire(key, BUCKET_TTL);
         }

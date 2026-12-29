@@ -10,16 +10,15 @@
 # Then open the console at http://localhost:3000 and sign in as admin / sentinel-admin.
 #
 # Passwords and the API key come from a .env file next to this one; copy .env.example to
-# .env to change them. The defaults below are for local use only.
+# .env to change them, before the first start. The defaults below are for local use only.
 #
-# This is the only compose file: "docker compose up" runs the whole thing. While working on
-# the code, when you want the app itself to run from your IDE, start just the two things it
-# needs and leave the rest off:
+# While working on the code, run the app itself from your IDE and start just the two things
+# it needs:
 #
 #   docker compose up -d postgres redis
 #
-# (Start the whole stack and then run the app from your IDE as well, and the two will fight
-# over port 8080. Use "docker compose stop backend console" if you have both.)
+# (With the whole stack running as well, the two would fight over port 8080:
+# "docker compose stop backend console" first.)
 
 name: sentinel
 
@@ -45,7 +44,7 @@ services:
       timeout: 3s
       retries: 10
 
-  # The velocity counters: how many payments this card, device or customer made recently.
+  # The velocity counters: how many payments this card or device made recently.
   redis:
     image: redis:7-alpine
     container_name: sentinel-redis

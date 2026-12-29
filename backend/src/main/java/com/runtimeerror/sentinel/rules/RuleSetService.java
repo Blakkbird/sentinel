@@ -83,7 +83,7 @@ public class RuleSetService {
      * Decisions never take it: they read ActiveRuleSet's AtomicReference and never wait.
      *
      * A lock inside one JVM is enough while Sentinel runs as one process. Several instances would
-     * need the database to arbitrate (a row lock or an advisory lock): gap 15 in the notes.
+     * need the database to arbitrate (a row lock or an advisory lock).
      */
     private final ReentrantLock liveChanges = new ReentrantLock();
 

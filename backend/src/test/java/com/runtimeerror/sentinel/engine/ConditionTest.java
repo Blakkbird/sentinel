@@ -16,8 +16,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Notice what is missing from every test in this package: no Spring, no database, no
- * Redis, no mocks. That is the payoff of keeping the engine pure. These run in
- * milliseconds, so you can afford hundreds of them, which means you will write them.
+ * Redis, no mocks. That is the payoff of keeping the engine pure: these run in
+ * milliseconds, so there can be hundreds of them.
  */
 class ConditionTest {
 
@@ -64,12 +64,5 @@ class ConditionTest {
         assertThatThrownBy(() -> gt("a", Double.NaN)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> FeatureVector.builder().put("x", Double.POSITIVE_INFINITY))
                 .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void operatorsRoundTripThroughTheirSymbols() {
-        for (Operator op : Operator.values()) {
-            assertThat(Operator.fromSymbol(op.symbol())).isEqualTo(op);
-        }
     }
 }

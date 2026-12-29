@@ -13,7 +13,7 @@ import java.util.List;
  *
  * Note that shadowOutcome can only ever be the same as outcome or stricter. Since the
  * most severe proposal wins, adding a rule can never loosen a decision. So shadow mode
- * tests new rules; testing a loosened threshold is the job of replay (stage 4).
+ * tests new rules; testing a loosened threshold is the job of replay (the Rule Lab).
  */
 public record Verdict(
         Outcome outcome,

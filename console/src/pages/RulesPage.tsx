@@ -4,13 +4,12 @@ import { FilePlus2, LoaderCircle, RotateCcw } from "lucide-react";
 import type { RuleSetDetail, RuleSetListing } from "@/lib/types";
 import { useCurrentUser } from "@/auth/useAuth";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { Ago } from "@/components/Time";
 import { formatDateTime } from "@/lib/format";
 import { PageHeader } from "@/components/PageHeader";
 import { RuleCards } from "@/components/rules/RuleCards";
 import { VersionList } from "@/components/rules/VersionList";
 import { ErrorState } from "@/components/States";
-import { useNow } from "@/components/Time";
+import { Ago, useNow } from "@/components/Time";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -104,17 +103,17 @@ function LiveHeading({ detail, version, previous }: { detail?: RuleSetDetail; ve
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-      <h2 id="live-rules" className="text-[16px] font-semibold">
-        Live now:{" "}
-        <Link to={`/rules/${version}`} className="underline decoration-border underline-offset-4 hover:decoration-foreground">
-          version {version}
-        </Link>
-      </h2>
-      {detail && (
-        <p className="text-[13px] text-muted-foreground">
-          {detail.title}.{since && ` Live since ${formatDateTime(since.activatedAt)}, by ${since.activatedByName}.`}
-        </p>
-      )}
+        <h2 id="live-rules" className="text-[16px] font-semibold">
+          Live now:{" "}
+          <Link to={`/rules/${version}`} className="underline decoration-border underline-offset-4 hover:decoration-foreground">
+            version {version}
+          </Link>
+        </h2>
+        {detail && (
+          <p className="text-[13px] text-muted-foreground">
+            {detail.title}.{since && ` Live since ${formatDateTime(since.activatedAt)}, by ${since.activatedByName}.`}
+          </p>
+        )}
       </div>
       {isAdmin && previous !== null && <RollbackButton to={previous} from={version} />}
     </div>

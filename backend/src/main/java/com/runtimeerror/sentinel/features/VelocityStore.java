@@ -3,7 +3,7 @@ package com.runtimeerror.sentinel.features;
 import java.time.Instant;
 
 /**
- * Rolling activity counters per entity (a card, a device, later a merchant), plus two
+ * Rolling activity counters per entity (a card, a device), plus two
  * kinds of memory: "how many different X has this entity used lately?" and "has this
  * entity been seen with this X before?".
  *
@@ -12,7 +12,7 @@ import java.time.Instant;
  * in milliseconds. Being able to swap the slow, failure-prone part for a stand-in under
  * test is the practical reason dependency injection exists.
  *
- * Both methods throw VelocityUnavailableException when the store cannot be reached.
+ * Recording and reading throw VelocityUnavailableException when the store cannot be reached.
  * They never return a fake zero, because "zero attempts" and "unknown" must stay distinct.
  */
 public interface VelocityStore {

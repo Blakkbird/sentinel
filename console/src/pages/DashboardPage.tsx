@@ -96,7 +96,7 @@ export function DashboardPage() {
                 "Nothing was decided in this window. A longer one may have something to show."
               ) : (
                 <>
-                  Start the simulator to send some payments: <span className="font-mono">py simulator\traffic.py</span>
+                  Start the simulator to send some payments: <span className="font-mono">python simulator/traffic.py</span>
                 </>
               )}
             </EmptyState>

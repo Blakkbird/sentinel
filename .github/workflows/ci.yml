@@ -1,13 +1,15 @@
 # Continuous integration: GitHub runs this on every push to main and on every pull
-# request. Branch protection is not switched on for this repository (a team choice), so
-# GitHub itself will not block a merge when this fails. Keeping main working is our own
-# rule instead: nobody merges a pull request until this run is green.
+# request. Nothing merges until it is green.
 name: ci
 
 on:
   push:
     branches: [main]
   pull_request:
+
+# The token GitHub hands to these jobs can read the repository and nothing else.
+permissions:
+  contents: read
 
 jobs:
   backend:
@@ -26,11 +28,8 @@ jobs:
 
       # "verify" compiles, runs every test, and packages the app. The integration tests
       # start their own Postgres and Redis containers; GitHub's runners have Docker.
-      # chmod: a file committed from Windows can lose its "executable" flag.
       - name: Build and test
-        run: |
-          chmod +x mvnw
-          ./mvnw -B verify
+        run: ./mvnw -B verify
 
   console:
     runs-on: ubuntu-latest

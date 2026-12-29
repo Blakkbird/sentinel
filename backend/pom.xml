@@ -14,7 +14,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.15</version>
+        <version>3.5.16</version>
         <relativePath/>
     </parent>
 
@@ -55,8 +55,8 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
-        <!-- JPA (Hibernate) for the console's own tables: users and API clients now, rules and
-             cases later. The decision path stays on plain SQL (see DecisionLog for why). -->
+        <!-- JPA (Hibernate) for two small tables: console users and API clients. Everything else,
+             the decision path included, is plain SQL (see DecisionLog for why). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>

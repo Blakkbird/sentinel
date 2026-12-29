@@ -173,7 +173,7 @@ public class RuleSetStore {
                 RuleSetStatus.valueOf(rs.getString("status")),
                 rs.getObject("based_on", Integer.class),
                 rs.getString("title"),
-                RuleSetJson.read(readDefinition(version, rs.getString("definition"))),
+                readDefinition(version, rs.getString("definition")),
                 rs.getInt("revision"),
                 rs.getString("created_by"),
                 rs.getString("created_by_name"),
@@ -196,9 +196,9 @@ public class RuleSetStore {
                 instant(rs, "activated_at"));
     }
 
-    private Object readDefinition(int version, String text) {
+    private List<RuleDefinition> readDefinition(int version, String text) {
         try {
-            return json.readValue(text, Object.class);
+            return RuleSetJson.read(json.readValue(text, Object.class));
         } catch (JsonProcessingException | InvalidRuleSetException e) {
             // Every stored rule set was checked before it was written, so this means someone
             // edited the table by hand. Say exactly which version is broken.

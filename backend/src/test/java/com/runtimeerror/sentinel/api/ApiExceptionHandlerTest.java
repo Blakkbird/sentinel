@@ -3,6 +3,7 @@ package com.runtimeerror.sentinel.api;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -42,6 +43,11 @@ class ApiExceptionHandlerTest {
             throw new DataAccessResourceFailureException("connection refused");
         }
 
+        @GetMapping("/test/unreadable")
+        public void unreadable() {
+            throw new InvalidDataAccessApiUsageException("stored rule set version 3 is unreadable");
+        }
+
         @PostMapping("/api/test/echo")
         public Map<String, Object> echo(@RequestBody Map<String, Object> body) {
             return body;
@@ -64,6 +70,13 @@ class ApiExceptionHandlerTest {
         mvc.perform(get("/test/outage"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.title").value("Database unavailable"));
+    }
+
+    @Test
+    void unreadableStoredDataIsAServerFaultNotAnOutage() throws Exception {
+        mvc.perform(get("/test/unreadable"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.title").value("Stored data is unreadable"));
     }
 
     @Test

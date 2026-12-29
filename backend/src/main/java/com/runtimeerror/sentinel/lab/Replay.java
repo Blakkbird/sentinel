@@ -28,8 +28,7 @@ import java.util.function.IntFunction;
  * No re-reading of Redis, whose counters have long since moved on.
  *
  * Shadow mode can only test rules that make decisions stricter, because the most severe
- * proposal always wins. Replay tests anything, including loosening a rule (raising a threshold),
- * which is decision D9.
+ * proposal always wins. Replay tests anything, including loosening a rule (raising a threshold).
  */
 public final class Replay {
 

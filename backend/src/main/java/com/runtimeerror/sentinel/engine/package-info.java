@@ -6,10 +6,9 @@
  *
  *  - it can be unit tested in milliseconds with no infrastructure running
  *  - it behaves identically in the live API, in replay, and in tests
- *  - it is the code you will explain in interviews, and it reads as ordinary Java
+ *  - it can be read, and trusted, without knowing any framework
  *
  * Spring lives only at the edges of the application (HTTP, database, Redis) and calls
- * into this package. If you ever find yourself adding a Spring import here, stop and
- * put that code in a different package instead.
+ * into this package. Code that needs a Spring import belongs in a different package.
  */
 package com.runtimeerror.sentinel.engine;

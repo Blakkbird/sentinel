@@ -1,30 +1,31 @@
 """
 Sends payments to a running Sentinel, the way a payment system would, and prints what it decided.
 
-    py simulator\\traffic.py                  the scripted story: about 20 payments, with explanations
-    py simulator\\traffic.py normal           ordinary customers, until you press Ctrl+C
-    py simulator\\traffic.py card-testing     one stolen card tried again and again
-    py simulator\\traffic.py enumeration      one bot device working through many stolen cards
-    py simulator\\traffic.py takeover         known customers, then large payments from a new device
+    python simulator/traffic.py                the scripted story: about 20 payments, with explanations
+    python simulator/traffic.py normal         ordinary customers, until you press Ctrl+C
+    python simulator/traffic.py card-testing   one stolen card tried again and again
+    python simulator/traffic.py enumeration    one bot device working through many stolen cards
+    python simulator/traffic.py takeover       known customers, then large payments from a new device
 
 Options
     --url URL        where Sentinel runs (default http://localhost:8080)
     --api-key KEY    the API key (default: SENTINEL_API_KEY, else the local dev key)
     --rate N         payments per second for "normal" (default 2)
     --seconds N      stop "normal" after N seconds (default: run until Ctrl+C)
-    --quiet          print only the summary
+    --quiet          with "normal": print only the summary
 
 For a demo: run "normal" in one terminal, open the console's Live page, then start an attack
 from a second terminal and watch it appear.
 
 The simulator knows which payments are attacks, so it ends with a scorecard: what Sentinel
-did to ordinary payments, and what it did to attacks. That ground truth is what will let us
-measure rules properly later.
+did to ordinary payments, and what it did to attacks. That ground truth is what makes it
+possible to say whether a rule is any good.
 
 Only Python's standard library is used, so there is nothing to install.
 """
 
 import argparse
+import http.client
 import json
 import os
 import random
@@ -57,6 +58,10 @@ def now_iso():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+class Unreachable(Exception):
+    """Sentinel did not answer: not running, timed out, or restarted in the middle of a call."""
+
+
 class Sentinel:
     """Talks to the API. Every call carries the API key, like a real payment system's would."""
 
@@ -65,7 +70,10 @@ class Sentinel:
         self.api_key = api_key
 
     def call(self, method, path, body=None):
-        """Makes one HTTP call. Returns (status, parsed JSON or None, milliseconds taken)."""
+        """
+        Makes one HTTP call. Returns (status, parsed JSON or None, milliseconds taken).
+        Raises Unreachable when there is no answer at all.
+        """
         data = json.dumps(body).encode() if body is not None else None
         request = urllib.request.Request(self.base + path, data=data, method=method, headers={
             "Content-Type": "application/json",
@@ -77,6 +85,10 @@ class Sentinel:
                 status, raw = response.status, response.read()
         except urllib.error.HTTPError as error:       # 4xx and 5xx still carry a JSON body
             status, raw = error.code, error.read()
+        except (OSError, http.client.HTTPException) as error:
+            # urllib wraps a refused connection in URLError, but lets a timeout or a connection
+            # dropped while waiting for the answer through as they are. Treat them all alike.
+            raise Unreachable(getattr(error, "reason", None) or error) from error
         ms = (time.perf_counter() - start) * 1000
         try:
             parsed = json.loads(raw) if raw else None
@@ -88,7 +100,7 @@ class Sentinel:
         try:
             self.call("GET", "/actuator/health")
             return True
-        except urllib.error.URLError:
+        except Unreachable:
             return False
 
 
@@ -126,9 +138,9 @@ def pay(api, score, kind, label, txn, card, device, rupees, merchant, quiet=Fals
     }
     try:
         status, decision, ms = api.call("POST", "/v1/decisions", body)
-    except urllib.error.URLError as error:
+    except Unreachable as error:
         score.add(kind, "ERROR")
-        show(f"  {label:<26} could not reach Sentinel ({error.reason})")
+        show(f"  {label:<26} could not reach Sentinel ({error})")
         return None
 
     if status != 200:
@@ -150,7 +162,11 @@ def pay(api, score, kind, label, txn, card, device, rupees, merchant, quiet=Fals
 
 def explain(api, txn, label):
     """Fetches a stored decision and prints which rules fired, including shadow rules."""
-    status, detail, _ = api.call("GET", f"/v1/decisions/{txn}")
+    try:
+        status, detail, _ = api.call("GET", f"/v1/decisions/{txn}")
+    except Unreachable as error:
+        show(f"    {label}: could not reach Sentinel ({error})")
+        return
     if status != 200:
         show(f"    {label}: HTTP {status}")
         return
@@ -169,8 +185,8 @@ def wait_for_quiet_moment():
     """
     The one-minute velocity window is really "this clock minute" (see RedisVelocityStore).
     A burst that starts at hh:mm:55 is split across two minutes and can slip under the
-    limit. That weakness is on the list for after the exams; for a clean demo we just
-    avoid the boundary.
+    limit. That is a known limit of fixed windows; for a clean demo we just avoid the
+    boundary.
     """
     second = datetime.now(timezone.utc).second
     if second >= 45:
@@ -318,9 +334,9 @@ def story(api, score, args):
     explain(api, burst[5], "attempt #6")
     show("\n  Try next:")
     show("    - the attack scenarios: normal, card-testing, enumeration, takeover (see the top of this file)")
-    show("    - in the Ubuntu window: sudo service redis-server stop, then run this again. Every decision is")
-    show("      degraded, the burst is no longer caught, and big payments are stepped up by DEGRADED_FALLBACK.")
-    show("      sudo service redis-server start afterwards.")
+    show("    - stop Redis (sudo service redis-server stop) and run this again. Every decision is degraded,")
+    show("      the burst is no longer caught, and big payments are stepped up by DEGRADED_FALLBACK.")
+    show("      Start Redis again afterwards.")
 
 
 SCENARIOS = {
@@ -340,14 +356,14 @@ def main():
                         help="API key (default: SENTINEL_API_KEY, else the local dev key)")
     parser.add_argument("--rate", type=float, default=2.0, help="payments per second, for 'normal'")
     parser.add_argument("--seconds", type=float, default=0, help="stop 'normal' after this long (0 = never)")
-    parser.add_argument("--quiet", action="store_true", help="print only the summary")
+    parser.add_argument("--quiet", action="store_true", help="print only the summary, for 'normal'")
     args = parser.parse_args()
     if args.rate <= 0:
         parser.error("--rate must be above 0")
 
     api = Sentinel(args.url, args.api_key)
     if not api.reachable():
-        show(f"Could not reach Sentinel at {api.base}. Is the backend running? (.\\mvnw spring-boot:run in backend)")
+        show(f"Could not reach Sentinel at {api.base}. Is the backend running?")
         sys.exit(1)
 
     score = Scorecard()

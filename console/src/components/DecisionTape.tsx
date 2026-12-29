@@ -35,16 +35,16 @@ export function DecisionTape({ items, capacity = 160 }: { items: DecisionSummary
                 {/* Where the rule set version changes, a thin line and the new version's number:
                     a publish or a rollback shows up right where it happened. */}
                 {i > 0 && visible[i - 1].ruleSetVersion !== d.ruleSetVersion && <VersionMark version={d.ruleSetVersion} />}
-              <span
-                onClick={() => navigate(`/decisions/${encodeURIComponent(d.transactionId)}`)}
-                title={`${OUTCOME[d.outcome].label}, ${formatMoney(d.amountMinor, d.currency)}, ${d.cardId}, ${formatClock(d.decidedAt)}`}
-                className={cn("w-[4px] shrink-0 cursor-pointer rounded-[1px] hover:opacity-70", OUTCOME[d.outcome].bg)}
-                style={{
-                  height: `${barHeight(d.amountMinor)}%`,
-                  // a violet cap marks a decision a shadow rule would have changed
-                  boxShadow: d.shadowOutcome !== d.outcome ? "inset 0 4px 0 var(--shadow)" : undefined,
-                }}
-              />
+                <span
+                  onClick={() => navigate(`/decisions/${encodeURIComponent(d.transactionId)}`)}
+                  title={`${OUTCOME[d.outcome].label}, ${formatMoney(d.amountMinor, d.currency)}, ${d.cardId}, ${formatClock(d.decidedAt)}`}
+                  className={cn("w-[4px] shrink-0 cursor-pointer rounded-[1px] hover:opacity-70", OUTCOME[d.outcome].bg)}
+                  style={{
+                    height: `${barHeight(d.amountMinor)}%`,
+                    // a violet cap marks a decision a shadow rule would have changed
+                    boxShadow: d.shadowOutcome !== d.outcome ? "inset 0 4px 0 var(--shadow)" : undefined,
+                  }}
+                />
               </Fragment>
             ))}
           </div>

@@ -12,20 +12,6 @@ export interface CurrentUser {
   role: Role;
 }
 
-export interface RuleView {
-  code: string;
-  description: string;
-  condition: string;
-  proposes: Outcome;
-  reasonCode: string;
-  mode: RuleMode;
-}
-
-export interface RuleSetView {
-  version: number;
-  rules: RuleView[];
-}
-
 /** One row of the decision list and one event of the live feed. */
 export interface DecisionSummary {
   decisionId: string;
@@ -96,7 +82,7 @@ export interface DecisionView {
   rules: RuleResultView[];
 }
 
-// ---- rule sets (Sprint 2) ---------------------------------------------------------------
+// ---- rule sets --------------------------------------------------------------------------
 
 export type RuleSetStatus = "DRAFT" | "PENDING" | "PUBLISHED" | "REJECTED" | "DISCARDED";
 
@@ -250,7 +236,7 @@ export interface RuleSetActivated {
   title: string;
 }
 
-// ---- dashboard (Sprint 3) ---------------------------------------------------------------
+// ---- dashboard --------------------------------------------------------------------------
 
 export type DashboardWindow = "15m" | "1h" | "24h";
 

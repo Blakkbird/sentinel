@@ -15,16 +15,15 @@ import static com.runtimeerror.sentinel.engine.RuleMode.ACTIVE;
 import static com.runtimeerror.sentinel.engine.RuleMode.SHADOW;
 
 /**
- * The rules as they were written in Java before Sprint 2: version 2, kept as a record.
+ * Version 2 of the rules as they were first written, in Java, before rules became data.
  *
- * Version 1 had the first six rules below. Version 2 (Sprint 1) added two that use the
- * device signals: DEVICE_MANY_CARDS_1H, in shadow while we measure it, and
- * NEW_DEVICE_HIGH_AMOUNT.
+ * The application never reads this: the live rules come from the database (table rule_set,
+ * see ActiveRuleSet) and new ones are written in the console's rule builder. It is a test
+ * fixture. Migration V3 copied versions 1 and 2 into the database as JSON, and
+ * RuleSetSeedIntegrationTest checks that the copy still matches this file exactly.
  *
- * Since Sprint 2 the live rules come from the database (table rule_set, see ActiveRuleSet),
- * and nothing in the running application reads this class. Migration V3 copied versions 1
- * and 2 into the database as JSON, and RuleSetSeedIntegrationTest checks that the copy still
- * matches this file exactly. New rules are written in the console's rule builder, never here.
+ * Version 1 had the first five rules below plus the fallback. Version 2 added the two that
+ * use the device signals: DEVICE_MANY_CARDS_1H, in shadow, and NEW_DEVICE_HIGH_AMOUNT.
  *
  * Amounts are in paise, written with Indian digit grouping so they read naturally:
  *   50_000_00  = 5,000,000 paise = Rs 50,000

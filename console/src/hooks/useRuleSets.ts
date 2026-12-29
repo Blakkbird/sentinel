@@ -60,7 +60,7 @@ export function useSaveDraft(version: number) {
   });
 }
 
-/** POST /api/rule-sets/{version}/{step}: discard now; submit, approve and the rest later. */
+/** POST /api/rule-sets/{version}/{step}: submit, withdraw, discard, approve, reject or activate. */
 export function useRuleSetStep(version: number) {
   const after = useAfterChange();
   return useMutation({

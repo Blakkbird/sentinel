@@ -48,8 +48,8 @@ public class AppConfig {
      * Redis costs a decision almost nothing; without it, every decision would wait out
      * the full timeout before falling back to degraded mode.
      *
-     * Stage 2 adds a circuit breaker, which also covers the case where Redis was never
-     * reachable in the first place.
+     * It does not cover a Redis that was never reachable in the first place: each decision
+     * then tries to connect again, and waits up to connect-timeout. A circuit breaker would.
      */
     @Bean
     public LettuceClientConfigurationBuilderCustomizer failFastWhenRedisIsDown(RedisProperties redis) {

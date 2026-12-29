@@ -100,7 +100,7 @@ export function LivePage() {
       <div className="mt-6">
         {feed.items.length === 0 ? (
           <EmptyState title="No decisions yet">
-            Start the simulator to send some payments: <span className="font-mono">py simulator\traffic.py</span>
+            Start the simulator to send some payments: <span className="font-mono">python simulator/traffic.py</span>
           </EmptyState>
         ) : (
           <DecisionTable items={feed.items} now={now} arrivedLive={feed.arrivedLive} />
