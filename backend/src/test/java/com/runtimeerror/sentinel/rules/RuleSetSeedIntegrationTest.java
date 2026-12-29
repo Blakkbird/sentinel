@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -14,6 +15,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -48,6 +50,9 @@ class RuleSetSeedIntegrationTest {
     @Autowired
     MockMvc mvc;
 
+    @Autowired
+    JdbcTemplate jdbc;
+
     @Test
     void version2InTheDatabaseIsExactlyTheJavaStarterRules() {
         StoredRuleSet v2 = store.find(2).orElseThrow();
@@ -70,6 +75,24 @@ class RuleSetSeedIntegrationTest {
         assertThat(active.current().version()).isEqualTo(2);
         assertThat(active.find(1)).isPresent();
         assertThat(active.find(99)).isEmpty();
+    }
+
+    /** Only a hand edit of the table can cause this, so it is a server fault that names the version, not a 400. */
+    @Test
+    void aRuleSetBrokenByAHandEditIsReportedByVersion() {
+        jdbc.update("""
+                insert into rule_set (version, status, title, definition, revision,
+                                      created_by, created_by_name, created_at, updated_at)
+                values (900, 'DISCARDED', 'Broken by hand', '{"formatVersion": 1, "rules": "oops"}'::jsonb, 1,
+                        'someone', 'Someone', now(), now())
+                """);
+        try {
+            assertThatThrownBy(() -> store.find(900))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("version 900");
+        } finally {
+            jdbc.update("delete from rule_set where version = 900");   // the other tests list every version
+        }
     }
 
     @Test
