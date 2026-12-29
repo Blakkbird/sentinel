@@ -1,121 +1,201 @@
 # Sentinel
 
-**Real-time transaction risk decisioning.** A payment system sends Sentinel a card payment; within
-milliseconds Sentinel answers **APPROVE**, **STEP_UP** (ask the customer to verify, for example with
-an OTP) or **DECLINE**, and records exactly why.
+[![ci](https://github.com/Blakkbird/sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/Blakkbird/sentinel/actions/workflows/ci.yml)
 
-Team Runtime Error (Gurkirpa Singh Sarao, Harkamal Singh, Dhruv Srivastava) · UCS553 Enterprise Web
-Applications · TIET
+**Real-time transaction risk decisioning.** A payment system sends Sentinel a card payment. Sentinel
+answers **APPROVE**, **STEP_UP** (ask the customer to verify, for example with an OTP) or **DECLINE**,
+and records exactly why. It does not move money; it is the fraud check that sits beside a payment.
 
----
+Java 21 · Spring Boot 3.5 · PostgreSQL 18 · Redis 7 · React 19 · TypeScript
 
 ## The idea
 
-- A fraud check sits beside every card payment and has to answer in a few milliseconds.
-- Sentinel keeps fast counters of recent activity in **Redis** (for example "this card was used 6 times
-  this minute") runs a set of **rules** over them, and stores every decision in **PostgreSQL**.
-- Each stored decision keeps the facts the rules saw and what each rule did. So any decision can be
-  explained later, and a rule change can be tested against past decisions before it goes live.
+Every decision is stored with the facts the rules saw and what each rule did. That one snapshot is
+used three ways:
 
-## What works today
+- **Explain.** Any past decision can be opened and read rule by rule, with the numbers it was based on.
+- **Replay.** A rule change can be run against real past decisions before it goes live.
+- **Audit.** The version of the rules that made each decision is on record, and never changes.
 
-- `POST /v1/decisions` decides a payment. Callers authenticate with an API key in `X-Api-Key`. Sending
-  the same `transactionId` again returns the same decision.
-- Eight rules over fast Redis signals: card velocity, card spend, device velocity, how many different
-  cards a device has tried (a HyperLogLog), and whether a card is on a new device. Two rules run in
-  "shadow mode" (recorded, never applied) and one is the fallback for when Redis is down.
-- Keeps deciding in degraded mode if Redis is unavailable; refuses (503) if the database is down.
-- A web console: sign-in with roles, a live feed with a decision tape, search across every decision,
-  and a page that explains any decision rule by rule, with the exact facts the rules saw.
-- A dashboard for the last 15 minutes, hour or day: how many decisions, the outcome mix, compute
-  time, decisions over time, and which rules fired most (shadow rules included).
-- Rules live in the database as versioned JSON. Analysts change them in a rule builder, without code.
-- The Rule Lab replays a draft on recent decisions and shows exactly which outcomes would change,
-  before anything goes live.
-- Maker-checker approval: an admin who did not write a change approves it, and it goes live at once
-  with no restart. Rolling back is one click. Every step is in an audit log nobody can edit.
-- `simulator/traffic.py` sends ordinary traffic and three attacks: card testing, card enumeration and
-  account takeover.
-- Unit and integration tests, run by GitHub Actions on every push and pull request.
+## What it does
 
-## Plan
-
-The evaluation version comes first: features you can see and explain. The deeper engineering
-(concurrency-safe retries, finer time windows, load testing) follows after the end-semester exams.
-
-| Sprint | Goal |
-|---|---|
-| 0 | Setup: Neon, CI, a console skeleton |
-| 1 | See every decision: sign-in with roles, API keys, decision explorer, live feed, new fraud signals, attack scenarios |
-| 2 | Change rules safely: rules in the database, versions, publish and rollback, rule builder, Rule Lab (test a rule on past decisions), approvals, audit log (done) |
-| 3 | Analyst workflow and polish: dashboard, case queue, fraud labels, screenshots, demo rehearsal |
-| After exams | Hardening: concurrency-safe retries, finer windows, circuit breaker, load tests, an ML score |
+- **Decides payments** through `POST /v1/decisions`, with an API key. Sending the same `transactionId`
+  again returns the same decision.
+- **Runs eight rules over live counters:** how often a card is used, how much it spends, how busy a
+  device is, how many different cards it has tried, and whether a card is on a device it has never used.
+- **Tests rules in shadow mode:** a shadow rule runs on real traffic and is recorded, but never changes
+  an outcome.
+- **Survives a Redis outage** by deciding in a degraded mode with its own fallback rule. If the database
+  is down it refuses (503), because it never gives an answer it cannot record.
+- **Has a web console:** a live feed, a dashboard, search, a page that explains any decision, a rule
+  builder, and the Rule Lab, which shows which past decisions a draft would change.
+- **Changes rules safely:** an admin who did not write a change has to approve it. It then goes live with
+  no restart, rolls back in one click, and every step is in an audit log the database refuses to edit.
 
 ---
 
-## Setup
+## Quick start
 
-### What you need
-
-| Tool | Version | Notes |
-|---|---|---|
-| Git | any recent | |
-| JDK | 21 | Temurin or Oracle; `java -version` must say 21 |
-| IDE | IntelliJ IDEA (free edition is enough) | VS Code also works with "Extension Pack for Java" |
-| PostgreSQL | 18 (local) or a Neon branch | See step 1 |
-| Redis | 7 | Windows: inside WSL (Ubuntu). macOS: Homebrew. Linux: apt |
-| Node.js | 20.19 or newer (24 LTS is fine) | Only for the web console |
-| Python | 3.11 or newer | Only for the simulator |
-| Docker | optional, or the only thing you need | See "Everything in Docker" below |
-
-You do not need to install Maven: the project includes the Maven wrapper (`mvnw`), which downloads the
-right version the first time you use it.
-
-### Everything in Docker
-
-If you only want to see Sentinel working, this is the whole setup. Docker builds the backend and the
-console and starts them with Postgres and Redis; Java, Node, Postgres and Redis do not have to be
-installed at all. From the repo root:
+With Docker, this is the whole setup. From the repo root:
 
 ```bash
 docker compose up --build -d
 ```
 
-The first build takes a few minutes (it downloads the Java libraries and the npm packages); later
-starts take seconds. Then:
+The first build takes a few minutes. Then:
 
 | Where | What |
 |---|---|
-| http://localhost:3000 | the console; sign in as `admin` / `sentinel-admin` |
-| http://localhost:8080/swagger-ui.html | the payment API, to try `POST /v1/decisions` |
-| http://localhost:8080/actuator/health | health check |
+| http://localhost:3000 | The console. Sign in as `analyst` / `sentinel-analyst` or `admin` / `sentinel-admin` |
+| http://localhost:8080/swagger-ui.html | The payment API. Click **Authorize** and paste `dev-sentinel-key` |
+| http://localhost:8080/actuator/health | Health check |
+
+Send some payments and watch them on the Live page:
 
 ```bash
-docker compose ps                                        what is running, and whether it is healthy
-docker compose logs -f backend                           follow the backend's log
-docker compose --profile sim run --rm simulator normal   send test payments
-docker compose up --build -d backend                     rebuild after changing Java code
-docker compose down                                      stop everything, keep the database
-docker compose down -v                                   stop everything and wipe the database
+docker compose --profile sim run --rm simulator normal
 ```
 
-To change the passwords and the API key, copy `.env.example` to `.env` and edit it; `docker compose`
-reads that file by itself. Do that before running this anywhere other people can reach: the defaults
-are public, and `.env` stays out of git.
+Other commands worth knowing:
 
-The rest of this section is the other way round: installing the tools and running the app from your
-IDE, which is what you want while writing code. The two mix as long as you do not run the same thing
-twice: `docker compose up -d postgres redis` starts only the database and the counters, and leaves
-ports 8080 and 3000 free for the backend and console you run yourself.
+```bash
+docker compose ps                      # what is running, and whether it is healthy
+docker compose logs -f backend         # follow the backend's log
+docker compose up --build -d backend   # rebuild after changing Java code
+docker compose down                    # stop everything, keep the database
+docker compose down -v                 # stop everything and wipe the database
+```
 
-### 1. Database
+**Passwords.** The defaults above are public. To use your own, copy `.env.example` to `.env` and edit it
+**before the first start**: accounts and keys are created once, in an empty database, and changing `.env`
+later does not change them. To start again with new values, run `docker compose down -v` first.
 
-Pick one.
+## A five-minute tour
 
-**Option A: Neon (nothing to install).** Ask for a branch of the team's Neon project. In the Neon
-console, open your branch and copy its connection string, which looks like
-`postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require`. Turn it into these environment variables
-(the password never goes in a committed file):
+Use two browser windows, one of them private, so two people can be signed in at once.
+
+1. Start `normal` traffic and open **Live** as `analyst`. Nearly everything is approved.
+2. In a second terminal, run the simulator again with `enumeration` in place of `normal`: one device
+   trying 25 stolen cards. No single card is used twice, so the card rules see nothing. A shadow rule,
+   `DEVICE_MANY_CARDS_1H`, does.
+3. Open one of those payments and read why it was decided the way it was.
+4. As `analyst`: Rules → New draft. Set `DEVICE_MANY_CARDS_1H` to Active, give the draft a title, save.
+   The **Rule Lab** tab replays recent decisions and shows which would now be declined.
+5. Send it for approval. As `admin`: review it, then Approve and publish.
+6. Run `enumeration` again. It is now declined from the fifth card.
+7. Rules → Roll back undoes it. The **Audit** page shows who did what.
+
+The simulator also has `card-testing` and `takeover` attacks: see [simulator/README.md](simulator/README.md).
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+    P[Payment system] -->|"POST /v1/decisions"| F
+    subgraph S[Sentinel]
+        F[Collect facts] --> E[Run the rules] --> W[Record the decision]
+    end
+    F <-->|counters| R[(Redis)]
+    W --> D[(PostgreSQL)]
+    W -->|answer| P
+    W -->|live feed| C[Web console]
+    C <-->|"search, rules, audit"| D
+```
+
+One request, end to end: check the JSON → if this transaction was already decided, return that decision →
+update and read the Redis counters → run the rules → save the decision to Postgres → reply.
+
+A rule change moves through these states:
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Draft
+    Draft --> Pending: submit
+    Pending --> Draft: withdraw
+    Pending --> Published: approve (another person)
+    Pending --> Rejected: reject
+    Draft --> Discarded: discard
+```
+
+### Design choices
+
+- **The engine is plain Java.** `engine/` has no Spring, no database and no clock. The same rules and the
+  same facts always give the same answer, which is what makes replay trustworthy.
+- **Never answer without recording.** The reply is sent only after the row is saved. A unique constraint on
+  the transaction id, not application code, is what guarantees one decision per payment.
+- **Missing is not zero.** If a counter could not be read, the rules that need it abstain. They never
+  treat "unknown" as "no activity".
+- **Rules are data.** They are stored as versioned JSON and checked against a catalogue of known facts, so
+  a typo is refused when it is saved rather than silently never firing.
+- **A new version is swapped in as one step.** Each decision takes the current rule set once, so none
+  ever sees a mix of old and new, and none waits for a publish.
+- **Money is whole paise** in a `long`, never a floating-point number.
+
+### Known limits
+
+- **"The last minute" is really the current clock minute,** so a burst that crosses the boundary is split
+  in two. Smaller buckets would narrow this.
+- **Two identical requests at the same instant** get the same decision, but are both counted in Redis.
+- **It runs as one process.** The live feed and the rule swap do not reach a second instance yet.
+- **API keys are loaded at startup.** There is no screen to create or revoke one.
+- **It has not been load tested.** From a laptop to a hosted Postgres in another country, a decision took
+  about 300 ms end to end, of which about 8 ms was Sentinel's own work.
+- **Spring Boot 3.5 no longer gets free updates,** so a move to Spring Boot 4 is due.
+
+---
+
+## Development setup
+
+Run the app from your IDE, and only the database and counters from Docker:
+
+```bash
+docker compose up -d postgres redis
+```
+
+You need JDK 21, Node.js 20.19 or newer, and Python 3.11 or newer for the simulator. Maven is not needed:
+the wrapper (`mvnw`) downloads it.
+
+**Backend**, from `backend/` (in PowerShell, `.\mvnw` instead of `./mvnw`):
+
+```bash
+./mvnw spring-boot:run   # http://localhost:8080; look for "Rule set version 2 is live"
+./mvnw verify            # every test
+```
+
+The integration tests start their own Postgres and Redis in Docker. Without Docker they are skipped;
+CI always runs them.
+
+**Console**, from `console/`, with the backend running:
+
+```bash
+npm ci
+npm run dev              # http://localhost:5173
+```
+
+**Simulator**, from the repo root:
+
+```bash
+python simulator/traffic.py          # Windows: py simulator\traffic.py
+```
+
+<details>
+<summary><b>Without Docker</b></summary>
+
+**Postgres 18.** Open a prompt as the admin user (Windows: "SQL Shell (psql)"; macOS: `psql postgres`;
+Linux: `sudo -u postgres psql`) and run:
+
+```sql
+CREATE USER sentinel WITH PASSWORD 'sentinel';
+CREATE DATABASE sentinel OWNER sentinel;
+```
+
+The app creates its own tables on first start.
+
+**Or a hosted Postgres on [Neon](https://neon.tech).** Keep these lines in a script outside the repo and
+run it (`. path\to\neon-env.ps1`) in each new terminal:
 
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "neon"
@@ -124,169 +204,78 @@ $env:SPRING_DATASOURCE_USERNAME = "USER"
 $env:SPRING_DATASOURCE_PASSWORD = "PASSWORD"
 ```
 
-Keep those four lines in a script outside the repo and run it (`. path\to\neon-env.ps1`) in each new
-terminal before starting the app. Stop the app when you are not using it: Neon's free plan counts
-the hours the database is awake.
+**Redis 7.**
 
-**Option B: Postgres on your laptop.** Open a Postgres prompt as the admin user (Windows: "SQL Shell
-(psql)" from the Start menu; macOS: `psql postgres`; Linux: `sudo -u postgres psql`) and run:
+- Windows, inside WSL (Ubuntu): `sudo apt install -y redis-server && sudo service redis-server start`
+- macOS: `brew install redis && brew services start redis`
+- Linux: `sudo apt install redis-server`
 
-```sql
-CREATE USER sentinel WITH PASSWORD 'sentinel';
-CREATE DATABASE sentinel OWNER sentinel;
-```
+`redis-cli ping` should answer `PONG`. Without Redis the app still runs, in degraded mode.
 
-Either way, the app creates its own tables when it first starts (Flyway migrations in
-`backend/src/main/resources/db/migration`).
+</details>
 
-### 2. Redis
+<details>
+<summary><b>Troubleshooting</b></summary>
 
-- **Windows**, in the Ubuntu (WSL) terminal:
-  `sudo apt update && sudo apt install -y redis-server && sudo service redis-server start`
-- **macOS:** `brew install redis && brew services start redis`
-- **Linux:** `sudo apt install redis-server`
-
-Check with `redis-cli ping`, which should answer `PONG`. Without Redis the app still runs, in degraded mode.
-
-**With Docker instead of steps 1 and 2:** `docker compose up -d postgres redis` starts those two
-and nothing else, leaving the app itself to run from your IDE.
-
-### 3. Clone and open
-
-```bash
-git clone https://github.com/Blakkbird/sentinel.git
-```
-
-- Clone into a short path outside OneDrive, for example `D:\dev` or `~/dev`.
-- IntelliJ: File → Open → the `sentinel` folder. When it shows "Maven build script found", click **Load**.
-  Then File → Project Structure → set the SDK to 21.
-
-### 4. Test and run
-
-From the `backend` folder (in Windows PowerShell, type `.\mvnw` instead of `./mvnw`):
-
-```bash
-./mvnw test              # the first run downloads Maven and the libraries (a few minutes)
-./mvnw spring-boot:run   # starts the app on http://localhost:8080
-```
-
-- The integration tests need Docker. Without Docker they are skipped on your laptop; GitHub's CI still runs them.
-- In the app's log, look for `Redis is reachable` and `Started SentinelApplication`.
-
-### 5. The web console
-
-The backend must be running. Then, in a second terminal, from the `console` folder:
-
-```bash
-npm ci          # first time, and whenever package-lock.json changes
-npm run dev     # opens on http://localhost:5173
-```
-
-Vite (the dev server) forwards every `/api` request to the backend on port 8080, so the browser
-sees a single site.
-
-### 6. Try it
-
-Locally the app creates two console accounts and one API key on first start. Override them with the
-environment variables in brackets before deploying anywhere.
-
-| What | Local default |
-|---|---|
-| Console analyst | `analyst` / `sentinel-analyst` (`SENTINEL_ANALYST_PASSWORD`) |
-| Console admin | `admin` / `sentinel-admin` (`SENTINEL_ADMIN_PASSWORD`) |
-| API key for `/v1` | `dev-sentinel-key` (`SENTINEL_API_KEY`) |
-
-- **Console:** http://localhost:5173, sign in as the analyst.
-- **Swagger UI:** http://localhost:8080/swagger-ui.html. Click **Authorize**, paste the API key, then
-  choose `POST /v1/decisions`, click "Try it out" and send:
-
-  ```json
-  {"transactionId": "txn-001", "cardId": "card-42", "deviceId": "dev-7", "merchantId": "mer-1",
-   "amountMinor": 150000, "currency": "INR", "occurredAt": "2026-10-15T10:15:30Z"}
-  ```
-
-  `amountMinor` is in paise, so 150000 is Rs 1,500.
-- **Simulator**, from the repo root: `python simulator/traffic.py` (Windows: `py simulator\traffic.py`).
-  Add `normal`, `card-testing`, `enumeration` or `takeover` for the other scenarios (see `simulator/README.md`).
-- **Health check:** http://localhost:8080/actuator/health
-- **Change a rule safely** (two browsers, or one normal and one private window):
-  1. As `analyst`: Rules → New draft. Set `DEVICE_MANY_CARDS_1H` to Active, give it a title, save.
-  2. Open the Rule Lab tab: it replays recent decisions and shows which ones would now be declined.
-  3. Send for approval. As `admin`, in the other window: open it, check Changes and Rule Lab, then
-     Approve and publish. The analyst's Live page says the new version is live, and the tape marks it.
-  4. `py simulator\traffic.py enumeration` is now declined from the fifth card. Rules → Roll back
-     undoes it in one click. The Audit page shows every step and who took it.
-- **Maker-checker:** nobody approves their own change. An admin's own draft needs a second admin.
-
-### Troubleshooting
-
+- **"Connection refused" on port 5432:** Postgres is not running.
+- **"Redis is NOT reachable" in the log:** start Redis. The app keeps working meanwhile.
+- **Some decisions come out degraded although Redis is up:** a Redis command gets 50 ms, which can be tight
+  under WSL. Set `SPRING_DATA_REDIS_TIMEOUT=200ms` on your own machine.
+- **Neon: the first request after a break is slow:** the database was asleep and is waking up.
+- **Docker: "port is already allocated":** something already uses 5432, 6379, 8080 or 3000. Stop it, or
+  change the left-hand number in the `ports:` line in `docker-compose.yml`.
+- **Docker: the console says it cannot reach the server:** the backend is still starting, which takes up to
+  a minute the first time. `docker compose ps` shows when it is healthy.
+- **Docker: a code change does nothing:** the images hold a built copy. Run `docker compose up --build -d`.
 - **`java -version` is not 21:** point `JAVA_HOME` at your JDK 21 folder and open a new terminal.
-- **"Connection refused" on port 5432:** Postgres is not running (Windows: Services → `postgresql-x64-…`).
-- **Neon: the first request after a break is slow:** the database was asleep and is waking up. That is normal.
-- **"Redis is NOT reachable" in the log:** start Redis (`sudo service redis-server start` in WSL). The app
-  keeps working meanwhile.
-- **`./mvnw: Permission denied`** (macOS/Linux): `chmod +x mvnw`.
-- **Docker: "port is already allocated":** something already uses 5432, 6379, 8080 or 3000 — often a
-  local Postgres, or an app you started from your IDE. Stop it, or change the left-hand number
-  in the `ports:` line in `docker-compose.yml`.
-- **Docker: the console loads but says it cannot reach the server:** the backend is still starting.
-  `docker compose ps` shows it as `health: starting` for up to a minute on the first run, while Flyway
-  applies the migrations. `docker compose logs backend` shows how far it has got.
-- **Docker: a code change does nothing:** the images hold a built copy of the code.
-  `docker compose up --build -d` rebuilds them.
-- **Anything else:** share the *first* error in the output, not the last; later errors are usually
-  consequences of the first.
 
----
+</details>
 
 ## Project structure
 
 ```
 sentinel/
-├── backend/                     the Spring Boot application (Java 21)
-│   ├── pom.xml                  build file: libraries and versions
-│   ├── mvnw, mvnw.cmd           Maven wrapper
-│   ├── Dockerfile               builds the app into a small runtime image
-│   └── src/
-│       ├── main/java/com/runtimeerror/sentinel/
-│       │   ├── engine/          the decision logic: plain Java, no Spring, no database
-│       │   ├── features/        builds the facts about a payment (Redis counters)
-│       │   ├── rules/           rule set versions: JSON format, storage, the live set, the approval workflow
-│       │   ├── lab/             Rule Lab: replays past decisions through a version
-│       │   ├── audit/           the append-only audit log
-│       │   ├── decision/        the decision flow and saving to Postgres
-│       │   ├── console/         what the web console calls: search, decision pages, dashboard, live feed, rule sets
-│       │   ├── security/        sign-in, roles, API keys
-│       │   ├── api/             the /v1 endpoints, response shapes, error handling
-│       │   └── config/          hand-wired objects: clock, engine, Redis client options
-│       ├── main/resources/      application.yml (settings), db/migration (SQL)
-│       └── test/java/...        unit tests, and integration tests against real Postgres and Redis
-├── console/                     the web console (React, TypeScript, Vite, Tailwind)
-│   ├── Dockerfile               builds the console and serves it with nginx
-│   ├── nginx.conf               serves the built files, forwards /api to the backend
-│   └── src/                     pages/, components/, lib/ (API client, formatting)
-├── simulator/                   Python script that sends test payments
-├── docker-compose.yml           runs the whole thing in Docker: database, counters, backend, console
-├── .env.example                 passwords and API key for that; copy to .env to change them
-└── .github/                     CI workflow, Dependabot settings and pull request template
+├── backend/                     the Spring Boot application
+│   └── src/main/java/com/runtimeerror/sentinel/
+│       ├── engine/              the decision logic: plain Java, no Spring, no database
+│       ├── features/            builds the facts about a payment (Redis counters)
+│       ├── decision/            the decision flow, and saving to Postgres
+│       ├── rules/               rule set versions: JSON format, storage, the live set, approval
+│       ├── lab/                 the Rule Lab: replays past decisions through a version
+│       ├── audit/               the append-only audit log
+│       ├── console/             what the web console calls: search, dashboard, live feed, rule sets
+│       ├── security/            sign-in, roles, API keys
+│       ├── api/                 the /v1 endpoints and error handling
+│       └── config/              hand-wired objects: clock, engine, Redis client options
+├── console/                     the web console (React, TypeScript, Vite, Tailwind CSS)
+├── simulator/                   sends test payments and attacks (Python, no dependencies)
+├── docker-compose.yml           the whole stack
+└── .github/                     CI and Dependabot
 ```
 
-**One request, end to end:** check the JSON → if this transaction was already decided, return that
-decision → update and read the Redis counters → run the rules → save the decision to Postgres → reply.
-
-**Database** (Flyway migrations V1 to V4 in `backend/src/main/resources/db/migration`):
+Database tables, created by the Flyway migrations in `backend/src/main/resources/db/migration`. A migration
+that has run anywhere is never edited, not even its comments; add the next `V` number instead.
 
 | Table | What it holds |
 |---|---|
 | `decision_log` | One row per decision: inputs, outcome and reasons, the facts the rules saw, what each rule did |
-| `app_user`, `api_client` | Console accounts and the API keys of payment systems |
-| `rule_set` | Every version of the rules, as JSON, with its status (draft, pending, published, rejected, discarded) |
+| `rule_set` | Every version of the rules, as JSON, with its status |
 | `rule_set_activation` | Which version was live when; the newest row is live. Append-only |
-| `audit_event` | Who did what to the rules, and when. Append-only: the database refuses edits and deletes |
+| `audit_event` | Who did what to the rules, and when. Append-only |
+| `app_user`, `api_client` | Console accounts, and the API keys of payment systems |
 
-## API so far
+## API
 
-Payment systems call `/v1` with an `X-Api-Key` header. The console calls `/api` after signing in.
+Payment systems call `/v1` with an `X-Api-Key` header. Swagger UI documents it. For example:
+
+```bash
+curl -X POST http://localhost:8080/v1/decisions \
+  -H "X-Api-Key: dev-sentinel-key" -H "Content-Type: application/json" \
+  -d '{"transactionId": "txn-001", "cardId": "card-42", "deviceId": "dev-7", "merchantId": "mer-1",
+       "amountMinor": 150000, "currency": "INR", "occurredAt": "2026-10-15T10:15:30Z"}'
+```
+
+`amountMinor` is in paise, so 150000 is Rs 1,500.
 
 | Method | Path | What it does |
 |---|---|---|
@@ -294,31 +283,31 @@ Payment systems call `/v1` with an `X-Api-Key` header. The console calls `/api` 
 | GET | `/v1/decisions/{transactionId}` | The stored explanation of a decision |
 | GET | `/v1/rules/active` | The rules in use, in readable form |
 | GET | `/v1/features` | Every fact a rule can use |
-| POST | `/api/auth/login`, `/api/auth/logout` | Sign in and out of the console (session cookie) |
+
+<details>
+<summary><b>The console's own endpoints</b> (session cookie, after signing in)</summary>
+
+| Method | Path | What it does |
+|---|---|---|
+| POST | `/api/auth/login`, `/api/auth/logout` | Sign in and out |
 | GET | `/api/auth/me` | Who is signed in |
-| GET | `/api/decisions` | Search decisions: `q` (any id), `outcome`, `degraded`, `shadowChanges`, `cursor`, `limit` |
+| GET | `/api/decisions` | Search: `q` (any id), `outcome`, `degraded`, `shadowChanges`, `cursor`, `limit` |
 | GET | `/api/decisions/{transactionId}` | One decision, explained rule by rule |
-| GET | `/api/dashboard?window=15m\|1h\|24h` | Dashboard numbers for that window: totals, compute time, decisions per bucket, top rules |
-| GET | `/api/stream/decisions` | Live feed of new decisions, and of rule versions going live (Server-Sent Events) |
-| GET | `/api/rule-sets`, `/api/rule-sets/{version}` | Rule set versions, and one version with what you may do to it |
+| GET | `/api/dashboard?window=15m\|1h\|24h` | Totals, compute time, decisions over time, top rules |
+| GET | `/api/stream/decisions` | Live feed of decisions and of rule versions going live (Server-Sent Events) |
+| GET | `/api/rules/active`, `/api/features` | The same as under `/v1`, for the console |
+| GET | `/api/rule-sets`, `/api/rule-sets/{version}` | All versions, or one with what you may do to it |
 | POST | `/api/rule-sets` | Start a draft (a copy of the live rules, or of `from`) |
 | PUT | `/api/rule-sets/{version}` | Save a draft: `revision`, `title`, `rules` |
 | POST | `/api/rule-sets/{version}/{step}` | `submit`, `withdraw`, `discard`; admins: `approve`, `reject`, `activate` (rollback) |
-| GET | `/api/rule-sets/{version}/replay?decisions=1000` | Rule Lab: this version against the live rules on recent decisions |
+| GET | `/api/rule-sets/{version}/replay?decisions=1000` | Rule Lab: this version against the live rules |
 | GET | `/api/audit` | The audit log, newest first |
-| GET | `/actuator/health` | Health of the app, Postgres and Redis (other actuator endpoints: admins only) |
 
-## Working together
+`/actuator/health` is public; the other actuator endpoints are for admins.
 
-- `main` always works, and nobody pushes to it directly.
-- One branch per task (for example `s1/03-auth`), then a pull request, one review from someone else,
-  CI green, then squash and merge.
-- Small pull requests get better reviews than big ones.
-- Nothing merges until its author can explain every line of it.
-- Before writing a Flyway migration, claim the next version number in the team chat. Two `V3` files
-  stop the app from starting. Never edit a migration that has already run somewhere.
+</details>
 
-## Tech
+## Credits
 
-Java 21 · Spring Boot 3.5 · PostgreSQL (Neon) · Redis · Flyway · JUnit 5, AssertJ, Testcontainers ·
-React 19, TypeScript, Vite, Tailwind CSS, TanStack Query · GitHub Actions · Python (simulator)
+Built by [Gurkirpa Singh Sarao](https://github.com/Blakkbird) with Harkamal Singh and Dhruv Srivastava as a
+university team project at TIET, Patiala. Now maintained by Gurkirpa.
